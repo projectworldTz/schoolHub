@@ -3,6 +3,10 @@ import { Outlet, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { TopBar } from '@/components/layout/TopBar'
 import { SidebarNav } from '@/components/layout/SidebarNav'
+import { FestiveBanner } from '@/components/festive/FestiveBanner'
+import { FestiveLayer } from '@/components/festive/FestiveLayer'
+import { useSeasonalTheme } from '@/lib/seasonal'
+import { useSchoolProfile } from '@/hooks/useSchoolSetup'
 import { CommandPalette } from '@/components/layout/CommandPalette'
 import { QuickAddMenu } from '@/components/layout/QuickAddMenu'
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs'
@@ -47,12 +51,15 @@ export function AppShell() {
   // here that's guaranteed to go stale as detail pages are added.
   const { id } = useParams()
   const { data: user } = useCurrentUser()
+  const { data: school } = useSchoolProfile()
+  const festive = useSeasonalTheme(school?.timezone ?? undefined)
 
   return (
     <div className="flex min-h-screen bg-background">
       <SidebarNav />
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="sticky top-0 z-30 shadow-md shadow-black/5">
+          <FestiveBanner theme={festive} />
           {user?.acting_school && <ActingSchoolBanner schoolName={user.acting_school.name} />}
           <TopBar onOpenSearch={() => setSearchOpen(true)} />
         </div>
@@ -62,6 +69,7 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
+      <FestiveLayer theme={festive} />
       <QuickAddMenu floating />
     </div>
   )

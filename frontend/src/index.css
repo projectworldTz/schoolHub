@@ -450,3 +450,107 @@
   [data-slot="card-header"] > * { min-width: 0; max-width: 100%; }
   [data-slot="card-header"] > .flex { flex-wrap: wrap; }
 }
+
+/* ---------- Festive layer (Christmas and New Year) ----------
+   Decorative only: every element is pointer-events:none and aria-hidden.
+   Keep animations cheap (transform and opacity). Disabled for reduced motion. */
+.festive-snow {
+  position: absolute;
+  top: -8%;
+  left: var(--x);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.85);
+  box-shadow: 0 0 6px rgb(255 255 255 / 0.6);
+  animation: festive-snow var(--dur) linear var(--delay) infinite;
+}
+@keyframes festive-snow {
+  to { transform: translate3d(var(--drift), 110vh, 0); }
+}
+
+.festive-bulb {
+  animation: festive-twinkle 2.4s ease-in-out var(--delay) infinite;
+}
+@keyframes festive-twinkle {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+.festive-gift {
+  animation: festive-bob 3.2s ease-in-out infinite;
+}
+@keyframes festive-bob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-6px) rotate(2deg); }
+}
+
+.festive-confetti {
+  position: absolute;
+  top: -6%;
+  left: var(--x);
+  width: 7px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--c);
+  animation: festive-confetti var(--dur) linear var(--delay) infinite;
+}
+@keyframes festive-confetti {
+  to { transform: translate3d(var(--drift), 110vh, 0) rotate(720deg); }
+}
+
+.festive-spark {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--c);
+  opacity: 0;
+  animation: festive-burst 3.6s ease-out var(--delay) infinite;
+}
+@keyframes festive-burst {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
+  10% { opacity: 1; }
+  60% { transform: translate(var(--dx), var(--dy)) scale(1); opacity: 0.9; }
+  100% { transform: translate(calc(var(--dx) * 1.2), calc(var(--dy) * 1.2)) scale(0.6); opacity: 0; }
+}
+
+.festive-star {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  color: var(--c);
+  animation: festive-twinkle 2.8s ease-in-out var(--delay) infinite;
+}
+
+.festive-shimmer {
+  background: linear-gradient(90deg, #facc15, #fff7cc, #f59e0b, #fff7cc, #facc15);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: festive-shimmer 4s linear infinite;
+}
+@keyframes festive-shimmer {
+  to { background-position: -220% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festive-snow,
+  .festive-confetti,
+  .festive-spark {
+    display: none;
+  }
+  .festive-bulb,
+  .festive-gift,
+  .festive-star,
+  .festive-shimmer {
+    animation: none;
+  }
+  .festive-shimmer {
+    color: #fde68a;
+    background: none;
+  }
+}

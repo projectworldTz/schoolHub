@@ -14,6 +14,9 @@ import { ParentNavList, ParentSidebar } from '@/components/layout/ParentSidebar'
 import { NavigationButtons } from '@/components/layout/NavigationButtons'
 import { RefreshButton } from '@/components/layout/RefreshButton'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
+import { FestiveBanner } from '@/components/festive/FestiveBanner'
+import { FestiveLayer } from '@/components/festive/FestiveLayer'
+import { useSeasonalTheme } from '@/lib/seasonal'
 
 function CountBadge({ count }: { count: number }) {
   if (count <= 0) return null
@@ -39,6 +42,7 @@ export function ParentLayout() {
   const logoutMutation = useLogout()
   const navigate = useNavigate()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const festive = useSeasonalTheme()
 
   const unreadMessageCount = conversations?.reduce((sum, c) => sum + c.unread_count, 0) ?? 0
   const unreadAnnouncementCount = announcements?.unread_count ?? 0
@@ -58,6 +62,7 @@ export function ParentLayout() {
       <ParentSidebar onSignOut={handleLogout} />
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <FestiveBanner theme={festive} />
         <header className="bg-sidebar text-sidebar-foreground sticky top-0 z-30 shadow-md shadow-black/5">
           <div className="flex min-h-16 items-center gap-3 px-3 py-2 sm:px-6">
             <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
@@ -159,6 +164,7 @@ export function ParentLayout() {
         <main className="app-content mx-auto w-full min-w-0 max-w-7xl px-3 py-5 sm:px-6 sm:py-8">
           <Outlet />
         </main>
+        <FestiveLayer theme={festive} />
       </div>
     </div>
   )

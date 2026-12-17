@@ -1,4 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { FestiveBanner } from '@/components/festive/FestiveBanner'
+import { FestiveLayer } from '@/components/festive/FestiveLayer'
+import { useSeasonalTheme } from '@/lib/seasonal'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -31,6 +34,7 @@ const loginSchema = z.object({
 type LoginFormValues = z.infer<typeof loginSchema>
 
 export function LoginPage() {
+  const festive = useSeasonalTheme()
   const navigate = useNavigate()
   const location = useLocation()
   const loginMutation = useLogin()
@@ -60,7 +64,9 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-muted/40 p-4">
+    <div className="relative flex min-h-screen flex-col items-center justify-center gap-6 overflow-hidden bg-muted/40 p-4">
+      <FestiveLayer theme={festive} />
+      <div className="absolute inset-x-0 top-0 z-30"><FestiveBanner theme={festive} /></div>
       <img src="/schoolhub-emblem.png" alt="SchoolHub Africa" className="h-24 w-auto rounded-2xl shadow-lg shadow-primary/20" />
       <Card className="w-full max-w-sm">
         <CardHeader>
