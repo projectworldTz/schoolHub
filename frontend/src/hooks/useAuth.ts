@@ -6,7 +6,9 @@ import {
   forgotPassword as forgotPasswordRequest,
   login as loginRequest,
   logout as logoutRequest,
+  resendTwoFactor as resendTwoFactorRequest,
   resetPassword as resetPasswordRequest,
+  verifyTwoFactor as verifyTwoFactorRequest,
 } from '@/api/auth'
 import type {
   ActivateAccountPayload,
@@ -34,9 +36,29 @@ export function useLogin() {
 
   return useMutation({
     mutationFn: (payload: LoginPayload) => loginRequest(payload),
+    onSuccess: (result) => {
+      // A held sign-in has no session yet; the code step decides when the user is in.
+      if (result.status === 'signed_in') {
+        queryClient.setQueryData(AUTH_QUERY_KEY, result.user)
+      }
+    },
+  })
+}
+
+export function useVerifyTwoFactor() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (code: string) => verifyTwoFactorRequest(code),
     onSuccess: (user) => {
       queryClient.setQueryData(AUTH_QUERY_KEY, user)
     },
+  })
+}
+
+export function useResendTwoFactor() {
+  return useMutation({
+    mutationFn: () => resendTwoFactorRequest(),
   })
 }
 
