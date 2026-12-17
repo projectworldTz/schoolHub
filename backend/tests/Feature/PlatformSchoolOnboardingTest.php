@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Tests\Concerns\ReadsTwoFactorCode;
 use Tests\Concerns\SetsUpTenant;
 use Tests\TestCase;
 
@@ -22,7 +24,7 @@ use Tests\TestCase;
  */
 class PlatformSchoolOnboardingTest extends TestCase
 {
-    use RefreshDatabase, SetsUpTenant;
+    use ReadsTwoFactorCode, RefreshDatabase, SetsUpTenant;
 
     public function test_registering_a_school_creates_the_owner_with_a_one_time_temporary_password(): void
     {
@@ -95,11 +97,17 @@ class PlatformSchoolOnboardingTest extends TestCase
         ]);
         $temporaryPassword = $create->json('data.owner.temporary_password');
 
+        Mail::fake();
         $login = $this->withHeader('Referer', 'http://localhost:5173')
             ->postJson('/api/auth/login', [
                 'email' => 'amina@riverside.test',
                 'password' => $temporaryPassword,
             ]);
+        $login->assertStatus(202);
+
+        // First sign-in from a new device needs the emailed code.
+        $login = $this->withHeader('Referer', 'http://localhost:5173')
+            ->postJson('/api/auth/two-factor/verify', ['code' => $this->emailedTwoFactorCode()]);
         $login->assertOk();
         $login->assertJsonPath('data.must_change_password', true);
 

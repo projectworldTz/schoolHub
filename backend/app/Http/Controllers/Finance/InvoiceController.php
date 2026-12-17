@@ -25,7 +25,7 @@ class InvoiceController extends Controller
         $invoices = $this->filteredQuery($request)
             ->with(['student', 'academicYear', 'term'])
             ->orderByDesc('created_at')
-            ->paginate($request->integer('per_page', 20));
+            ->paginate($this->perPage($request, 20));
 
         return InvoiceResource::collection($invoices);
     }

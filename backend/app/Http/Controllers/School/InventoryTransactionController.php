@@ -15,12 +15,14 @@ class InventoryTransactionController extends Controller
 
     public function index(Request $request)
     {
+        abort_unless($request->user()->can('inventory.manage'), 403);
+
         $transactions = InventoryTransaction::query()
             ->with(['item', 'recordedBy'])
             ->when($request->input('inventory_item_id'), fn ($q, $id) => $q->where('inventory_item_id', $id))
             ->when($request->input('type'), fn ($q, $type) => $q->where('type', $type))
             ->orderByDesc('transaction_date')
-            ->paginate($request->integer('per_page', 20));
+            ->paginate($this->perPage($request, 20));
 
         return InventoryTransactionResource::collection($transactions);
     }

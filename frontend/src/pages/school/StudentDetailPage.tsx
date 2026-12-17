@@ -7,6 +7,9 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
 import { isAxiosError } from 'axios'
 import { Check, Copy, Trash2, Upload } from 'lucide-react'
+import { Skeleton } from '@/components/ui/skeleton'
+import { StudentStatusBadge } from '@/components/school/StudentStatusBadge'
+import { studentInitials } from '@/lib/studentInitials'
 import { QRCodeSVG } from 'qrcode.react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -85,7 +88,7 @@ function AttendanceCard({ studentId }: { studentId: string }) {
   const { data, isLoading } = useStudentAttendanceHistory(studentId)
 
   return (
-    <Card>
+    <Card className="border-none shadow-sm">
       <CardHeader>
         <CardTitle>Attendance</CardTitle>
         <CardDescription>Monthly attendance rate trend, with the most recent daily records below.</CardDescription>
@@ -399,7 +402,7 @@ function DocumentsCard({ studentId }: { studentId: string }) {
   }
 
   return (
-    <Card>
+    <Card className="border-none shadow-sm">
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>Documents</CardTitle>
         <Button size="sm" variant="outline" asChild>
@@ -572,7 +575,7 @@ function ReportCardsCard({ studentId }: { studentId: string }) {
   const { data: reportCard, isLoading } = useReportCard(studentId, examId)
 
   return (
-    <Card>
+    <Card className="border-none shadow-sm">
       <CardHeader className="flex flex-row items-start justify-between">
         <div>
           <CardTitle>Report card</CardTitle>
@@ -854,7 +857,7 @@ function FeeExclusionsCard({ studentId }: { studentId: string }) {
   const optionalCategories = categories?.filter((c) => c.is_optional) ?? []
 
   return (
-    <Card>
+    <Card className="border-none shadow-sm">
       <CardHeader>
         <CardTitle>Fee exclusions</CardTitle>
         <CardDescription>
@@ -1240,138 +1243,160 @@ export function StudentDetailPage() {
   const [editing, setEditing] = useState(false)
 
   if (isLoading || !student) {
-    return <p className="text-sm text-muted-foreground">Loading…</p>
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-36 w-full rounded-xl" />
+        <div className="grid gap-6 xl:grid-cols-3">
+          <Skeleton className="h-80 rounded-xl" />
+          <Skeleton className="h-80 rounded-xl xl:col-span-2" />
+        </div>
+      </div>
+    )
   }
+
+  const currentEnrollment = enrollments?.find((e) => e.status === 'active') ?? enrollments?.[0]
+  const classLabel = currentEnrollment?.school_class_name
+    ? `${currentEnrollment.school_class_name}${currentEnrollment.stream_name ? ` (${currentEnrollment.stream_name})` : ''}`
+    : null
+
+  const facts: [string, string][] = [
+    ['Date of birth', student.date_of_birth?.slice(0, 10) ?? '—'],
+    ['Gender', student.gender ?? '—'],
+    ['Enrollment year', student.enrollment_year ? String(student.enrollment_year) : '—'],
+    ['Blood group', student.blood_group ?? '—'],
+    ['Emergency contact', student.emergency_contact_name ?? '—'],
+  ]
 
   return (
     <div className="space-y-6">
       <Breadcrumbs extra={student.full_name} />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold">{student.full_name}</h1>
-            <Badge variant={student.status === 'active' ? 'default' : 'secondary'}>{student.status}</Badge>
+
+      <Card className="overflow-hidden border-none shadow-sm">
+        <div className="h-24 bg-sidebar" />
+        <CardContent className="-mt-12 flex flex-wrap items-end justify-between gap-4 pt-0">
+          <div className="flex min-w-0 items-end gap-4">
+            <span className="flex size-24 shrink-0 items-center justify-center rounded-2xl border-4 border-card bg-primary text-3xl font-semibold text-primary-foreground shadow-sm">
+              {studentInitials(student)}
+            </span>
+            <div className="min-w-0 pb-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-semibold tracking-tight">{student.full_name}</h1>
+                <StudentStatusBadge status={student.status} />
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Admission #{student.admission_number}
+                {classLabel && <> · {classLabel}</>}
+              </p>
+            </div>
           </div>
-          <p className="text-sm text-muted-foreground">Admission #{student.admission_number}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-            Edit
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="outline">
-                Documents
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={() =>
-                  window.open(`${apiOrigin}/api/school/students/${studentId}/certificate?type=enrollment`, '_blank')
-                }
-              >
-                Certificate of enrollment
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() =>
-                  window.open(`${apiOrigin}/api/school/students/${studentId}/certificate?type=completion`, '_blank')
-                }
-              >
-                Certificate of completion
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => window.open(`${apiOrigin}/api/school/students/${studentId}/transcript`, '_blank')}
-              >
-                Academic transcript
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
+          <div className="flex flex-wrap items-center gap-2 pb-1">
+            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+              Edit
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline">
+                  Documents
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onClick={() =>
+                    window.open(`${apiOrigin}/api/school/students/${studentId}/certificate?type=enrollment`, '_blank')
+                  }
+                >
+                  Certificate of enrollment
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() =>
+                    window.open(`${apiOrigin}/api/school/students/${studentId}/certificate?type=completion`, '_blank')
+                  }
+                >
+                  Certificate of completion
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => window.open(`${apiOrigin}/api/school/students/${studentId}/transcript`, '_blank')}
+                >
+                  Academic transcript
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </CardContent>
+      </Card>
 
       {editing && <EditStudentDialog student={student} onOpenChange={setEditing} />}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Profile</CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-4 text-sm md:grid-cols-3">
-          <div>
-            <p className="text-muted-foreground">Date of birth</p>
-            <p>{student.date_of_birth?.slice(0, 10) ?? '—'}</p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">Gender</p>
-            <p>{student.gender ?? '—'}</p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">Enrollment year</p>
-            <p>{student.enrollment_year ?? '—'}</p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">Blood group</p>
-            <p>{student.blood_group ?? '—'}</p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">Emergency contact</p>
-            <p>{student.emergency_contact_name ?? '—'}</p>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="grid items-start gap-6 xl:grid-cols-3">
+        <div className="space-y-6">
+          <Card className="border-none shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-base">Profile</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-4 text-sm">
+                {facts.map(([label, value]) => (
+                  <div key={label} className={label === 'Emergency contact' ? 'col-span-2' : undefined}>
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dd className="mt-0.5 font-medium capitalize">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Student QR code</CardTitle>
-          <CardDescription>
-            Print this on the student's ID card or a report — scanning it takes a parent straight to this
-            student's performance and fees, once they sign in as a linked guardian.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex items-center gap-4">
-          <div className="rounded-lg border bg-white p-3">
-            <QRCodeSVG value={`${window.location.origin}/scan/${student.qr_code}`} size={112} />
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">Code</p>
-            <p className="font-mono text-xs">{student.qr_code}</p>
-          </div>
-        </CardContent>
-      </Card>
+          <Card className="border-none shadow-sm">
+            <CardHeader>
+              <CardTitle className="text-base">Student QR code</CardTitle>
+              <CardDescription>
+                Print this on the student's ID card or a report. Scanning it takes a parent straight to this student's
+                performance and fees, once they sign in as a linked guardian.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex items-center gap-4">
+              <div className="rounded-xl border bg-white p-3">
+                <QRCodeSVG value={`${window.location.origin}/scan/${student.qr_code}`} size={112} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">Code</p>
+                <p className="truncate font-mono text-xs">{student.qr_code}</p>
+              </div>
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardDescription>
-            <CardTitle>Guardians</CardTitle>
-          </CardDescription>
-          <AddGuardianDialog studentId={studentId} />
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Relationship</TableHead>
-                <TableHead>Phone</TableHead>
-                <TableHead>Portal access</TableHead>
-                <TableHead className="w-12" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+          <Card className="border-none shadow-sm">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+              <CardTitle className="text-base">Guardians</CardTitle>
+              <AddGuardianDialog studentId={studentId} />
+            </CardHeader>
+            <CardContent className="space-y-3">
               {student.guardians?.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center text-muted-foreground">
-                    No guardians linked.
-                  </TableCell>
-                </TableRow>
+                <p className="text-sm text-muted-foreground">No guardians linked yet.</p>
               )}
               {student.guardians?.map((guardian) => (
-                <TableRow key={guardian.id}>
-                  <TableCell>{guardian.name}</TableCell>
-                  <TableCell className="capitalize">{guardian.relationship}</TableCell>
-                  <TableCell>{guardian.phone ?? '—'}</TableCell>
-                  <TableCell>
+                <div key={guardian.id} className="rounded-xl border p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{guardian.name}</p>
+                      <p className="truncate text-xs text-muted-foreground capitalize">
+                        {guardian.relationship ?? 'Guardian'}
+                        {guardian.phone ? ` · ${guardian.phone}` : ''}
+                      </p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Remove ${guardian.name}`}
+                      onClick={() => setPendingDetachGuardianId(guardian.id)}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                  <div className="mt-2">
                     {guardian.has_portal_access ? (
-                      <Badge variant="outline">Enabled</Badge>
+                      <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">
+                        Portal access on
+                      </Badge>
                     ) : (
                       <GrantPortalAccessDialog
                         studentId={studentId}
@@ -1379,76 +1404,71 @@ export function StudentDetailPage() {
                         guardianEmail={guardian.email}
                       />
                     )}
-                  </TableCell>
-                  <TableCell>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setPendingDetachGuardianId(guardian.id)}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
+                  </div>
+                </div>
               ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-        <ConfirmDialog
-          open={pendingDetachGuardianId !== null}
-          onOpenChange={(open) => !open && setPendingDetachGuardianId(null)}
-          title="Remove this guardian from the student?"
-          description="This can't be undone."
-          confirmLabel="Remove"
-          onConfirm={() => {
-            if (pendingDetachGuardianId) detachGuardian.mutate(pendingDetachGuardianId)
-            setPendingDetachGuardianId(null)
-          }}
-        />
-      </Card>
+            </CardContent>
+            <ConfirmDialog
+              open={pendingDetachGuardianId !== null}
+              onOpenChange={(open) => !open && setPendingDetachGuardianId(null)}
+              title="Remove this guardian from the student?"
+              description="This can't be undone."
+              confirmLabel="Remove"
+              onConfirm={() => {
+                if (pendingDetachGuardianId) detachGuardian.mutate(pendingDetachGuardianId)
+                setPendingDetachGuardianId(null)
+              }}
+            />
+          </Card>
+        </div>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Enrollment history</CardTitle>
-          <EnrollDialog studentId={studentId} />
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Academic year</TableHead>
-                <TableHead>Class</TableHead>
-                <TableHead>Stream</TableHead>
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {enrollments?.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4} className="text-center text-muted-foreground">
-                    No enrollment history.
-                  </TableCell>
-                </TableRow>
-              )}
-              {enrollments?.map((enr) => (
-                <TableRow key={enr.id}>
-                  <TableCell>{enr.academic_year_name}</TableCell>
-                  <TableCell>{enr.school_class_name}</TableCell>
-                  <TableCell>{enr.stream_name ?? '—'}</TableCell>
-                  <TableCell>
-                    <Badge variant={enr.status === 'active' ? 'default' : 'secondary'}>{enr.status}</Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+        <div className="space-y-6 xl:col-span-2">
+          <Card className="border-none shadow-sm">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+              <CardTitle className="text-base">Enrollment history</CardTitle>
+              <EnrollDialog studentId={studentId} />
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-hidden rounded-xl border">
+                <Table>
+                  <TableHeader className="bg-muted/40">
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead>Academic year</TableHead>
+                      <TableHead>Class</TableHead>
+                      <TableHead>Stream</TableHead>
+                      <TableHead>Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {enrollments?.length === 0 && (
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell colSpan={4} className="py-10 text-center text-sm text-muted-foreground">
+                          No enrollment history yet.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {enrollments?.map((enr) => (
+                      <TableRow key={enr.id}>
+                        <TableCell className="font-medium">{enr.academic_year_name}</TableCell>
+                        <TableCell>{enr.school_class_name}</TableCell>
+                        <TableCell className="text-muted-foreground">{enr.stream_name ?? '—'}</TableCell>
+                        <TableCell>
+                          <StudentStatusBadge status={enr.status} />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
 
-      <AttendanceCard studentId={studentId} />
-      {feeEnabled && <FeeExclusionsCard studentId={studentId} />}
-      <DocumentsCard studentId={studentId} />
-      <ReportCardsCard studentId={studentId} />
+          <AttendanceCard studentId={studentId} />
+          {feeEnabled && <FeeExclusionsCard studentId={studentId} />}
+          <DocumentsCard studentId={studentId} />
+          <ReportCardsCard studentId={studentId} />
+        </div>
+      </div>
     </div>
   )
 }

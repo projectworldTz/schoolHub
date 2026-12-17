@@ -110,6 +110,8 @@ use App\Http\Controllers\WebsiteBuilder\WebsiteTestimonialController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
+Route::post('/auth/two-factor/verify', [AuthController::class, 'verifyTwoFactor'])->middleware('throttle:6,1');
+Route::post('/auth/two-factor/resend', [AuthController::class, 'resendTwoFactor'])->middleware('throttle:3,10');
 Route::post('/auth/activate-account', [AuthController::class, 'activate']);
 Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:6,1');
 Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:6,1');

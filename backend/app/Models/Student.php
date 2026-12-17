@@ -102,6 +102,25 @@ class Student extends Model
         return $this->hasMany(StudentEnrollment::class);
     }
 
+    /**
+     * Limits a student query to what this user may see: everyone for office
+     * roles, otherwise only students with an active enrollment in one of the
+     * user's assigned classes (teachers, and anyone with no class assignment
+     * sees nobody). Use it on every read path that exposes student data.
+     */
+    public function scopeVisibleTo(\Illuminate\Database\Eloquent\Builder $query, \App\Models\User $user): \Illuminate\Database\Eloquent\Builder
+    {
+        if ($user->hasSchoolWideStudentAccess()) {
+            return $query;
+        }
+
+        $classIds = $user->assignedClassIds()->all();
+
+        return $query->whereHas('enrollments', fn ($q) => $q
+            ->where('status', 'active')
+            ->whereIn('school_class_id', $classIds));
+    }
+
     public function currentEnrollment(): HasOne
     {
         return $this->hasOne(StudentEnrollment::class)->where('status', 'active')->latestOfMany('enrolled_at');

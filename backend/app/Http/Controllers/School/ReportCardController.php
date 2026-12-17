@@ -28,7 +28,9 @@ class ReportCardController extends Controller
 
     public function show(Request $request, Student $student)
     {
+
         abort_unless($request->user()->can('exams.manage'), 403);
+        abort_unless(Student::query()->visibleTo($request->user())->whereKey($student->id)->exists(), 404);
 
         $exam = Exam::findOrFail($request->query('exam_id'));
         $schoolClassId = $this->classIdFor($student, $exam);
@@ -61,7 +63,9 @@ class ReportCardController extends Controller
 
     public function pdf(Request $request, Student $student)
     {
+
         abort_unless($request->user()->can('exams.manage'), 403);
+        abort_unless(Student::query()->visibleTo($request->user())->whereKey($student->id)->exists(), 404);
 
         $exam = Exam::findOrFail($request->query('exam_id'));
         $schoolClassId = $this->classIdFor($student, $exam);

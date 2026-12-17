@@ -51,6 +51,7 @@ class AttendanceTrendTest extends TestCase
         ]);
 
         $classTeacher = $this->createUser($fixture['school'], 'Class Teacher');
+        $classTeacher->assignedClasses()->attach($fixture['schoolClass']->id);
 
         $response = $this->actingAs($classTeacher, 'web')->getJson("/api/school/students/{$student->id}/attendance");
 

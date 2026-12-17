@@ -51,6 +51,7 @@ class AnalyticsController extends Controller
         $prevSpan = $from->diffInDays($to) ?: 1;
         $prevFrom = (clone $from)->subDays($prevSpan)->subDay();
         $prevTo = (clone $from)->subDay();
+        $showFinance = $this->canSeeFinance($request->user()) && FeeManagementAccess::enabled();
 
         $kpis = [
             $this->kpi(
@@ -71,7 +72,7 @@ class AnalyticsController extends Controller
                 $this->cumulativeSpark(SchoolClass::query(), 'created_at', $from, $to),
                 SchoolClass::where('created_at', '<', $prevTo)->count(),
             ),
-            FeeManagementAccess::enabled() ? $this->kpi(
+            $showFinance ? $this->kpi(
                 'revenue', 'Revenue Collected', 'currency',
                 (float) Payment::whereBetween('paid_at', [$from->toDateString(), $to->toDateString()])->sum('amount'),
                 $this->dailySumSpark(Payment::query(), 'paid_at', 'amount', $from, $to),
@@ -95,7 +96,7 @@ class AnalyticsController extends Controller
                 $this->attendanceRateSpark($from, $to),
                 $this->attendanceRateFor(now()->subDays($prevSpan)->toDateString()),
             ),
-            FeeManagementAccess::enabled() ? $this->kpi(
+            $showFinance ? $this->kpi(
                 'fee_collection', 'Fee Collection', 'percent',
                 $this->collectionRate(),
                 $this->collectionRateSpark($from, $to),
@@ -338,6 +339,8 @@ class AnalyticsController extends Controller
 
     public function finance(Request $request)
     {
+        abort_unless($this->canSeeFinance($request->user()), 403);
+
         $academicYearId = $request->input('academic_year_id');
 
         $invoices = Invoice::query()->when($academicYearId, fn ($q) => $q->where('academic_year_id', $academicYearId));
@@ -435,6 +438,8 @@ class AnalyticsController extends Controller
      */
     public function budget(Request $request)
     {
+        abort_unless($this->canSeeFinance($request->user()), 403);
+
         $academicYearId = $request->input('academic_year_id')
             ?? Term::where('is_current', true)->value('academic_year_id')
             ?? AcademicYear::orderByDesc('start_date')->value('id');
@@ -488,6 +493,8 @@ class AnalyticsController extends Controller
 
     public function staffAttendance(Request $request)
     {
+        abort_unless($request->user()->can('staff.manage') || $request->user()->can('analytics.view'), 403);
+
         [$from, $to] = $this->resolveRange($request, 'month');
 
         $overall = StaffAttendanceRecord::query()
@@ -609,6 +616,19 @@ class AnalyticsController extends Controller
     /**
      * @return array{0: CarbonInterface, 1: CarbonInterface}
      */
+    /**
+     * Fee, expense, budget and payroll figures are money data. They're shown
+     * to people who run finance or hold analytics access, never to teachers
+     * or other staff who merely share the analytics pages.
+     */
+    protected function canSeeFinance(\App\Models\User $user): bool
+    {
+        return $user->can('analytics.view')
+            || $user->can('finance.manage')
+            || $user->can('expenses.manage')
+            || $user->can('payroll.manage');
+    }
+
     protected function resolveRange(Request $request, string $default = 'month'): array
     {
         $range = $request->input('range', $default);

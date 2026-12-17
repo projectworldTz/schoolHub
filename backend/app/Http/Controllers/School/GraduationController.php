@@ -83,7 +83,7 @@ class GraduationController extends Controller
             ->when($request->input('to_status'), fn ($q, $status) => $q->where('to_status', $status))
             ->when($request->input('student_id'), fn ($q, $id) => $q->where('student_id', $id))
             ->orderByDesc('effective_date')
-            ->paginate($request->integer('per_page', 20));
+            ->paginate($this->perPage($request, 20));
 
         return StudentStatusChangeResource::collection($changes);
     }

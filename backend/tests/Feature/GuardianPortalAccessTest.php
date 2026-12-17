@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Tests\Concerns\ReadsTwoFactorCode;
 use Tests\Concerns\SetsUpTenant;
 use Tests\TestCase;
 
@@ -19,7 +20,7 @@ use Tests\TestCase;
  */
 class GuardianPortalAccessTest extends TestCase
 {
-    use RefreshDatabase, SetsUpTenant;
+    use ReadsTwoFactorCode, RefreshDatabase, SetsUpTenant;
 
     protected function makeGuardian(\App\Models\School $school): Guardian
     {
@@ -86,8 +87,14 @@ class GuardianPortalAccessTest extends TestCase
             'password' => $temporaryPassword,
         ]);
 
-        $login->assertOk();
-        $login->assertJsonPath('data.must_change_password', true);
+        // A first sign-in from a new device is held for the emailed code.
+        $login->assertStatus(202)->assertJsonPath('two_factor_required', true);
+
+        $verified = $this->withHeader('Referer', 'http://localhost:5173')
+            ->postJson('/api/auth/two-factor/verify', ['code' => $this->emailedTwoFactorCode()]);
+
+        $verified->assertOk();
+        $verified->assertJsonPath('data.must_change_password', true);
     }
 
     public function test_a_guardian_who_already_has_access_cannot_be_granted_it_again(): void

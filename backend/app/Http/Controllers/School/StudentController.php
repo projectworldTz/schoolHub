@@ -13,6 +13,7 @@ class StudentController extends Controller
     public function index(Request $request)
     {
         $students = Student::query()
+            ->visibleTo($request->user())
             ->with(['currentEnrollment.academicYear', 'currentEnrollment.schoolClass.branch', 'currentEnrollment.stream'])
             ->when($request->string('search')->isNotEmpty(), function ($query) use ($request) {
                 $search = $request->string('search');
@@ -31,7 +32,7 @@ class StudentController extends Controller
                 fn ($q) => $q->where('school_class_id', $id)
             ))
             ->orderBy('last_name')
-            ->paginate($request->integer('per_page', 20));
+            ->paginate($this->perPage($request, 20));
 
         return StudentResource::collection($students);
     }
@@ -43,8 +44,10 @@ class StudentController extends Controller
         return new StudentResource($student);
     }
 
-    public function show(Student $student)
+    public function show(Request $request, Student $student)
     {
+        abort_unless(Student::query()->visibleTo($request->user())->whereKey($student->id)->exists(), 404);
+
         return new StudentResource(
             $student->load(['guardians', 'currentEnrollment.academicYear', 'currentEnrollment.schoolClass.branch', 'currentEnrollment.stream', 'documents'])
         );

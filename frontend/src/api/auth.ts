@@ -6,10 +6,41 @@ export interface LoginPayload {
   password: string
 }
 
-export async function login(payload: LoginPayload): Promise<User> {
+/**
+ * A sign-in from a device the account hasn't verified yet is held until the
+ * emailed code is entered: the server answers 202 with `two_factor_required`
+ * instead of a user.
+ */
+export type LoginResult =
+  | { status: 'signed_in'; user: User }
+  | { status: 'two_factor'; emailHint: string }
+
+interface TwoFactorRequiredBody {
+  two_factor_required: true
+  email_hint: string
+}
+
+export async function login(payload: LoginPayload): Promise<LoginResult> {
   await ensureCsrfCookie()
-  const { data } = await apiClient.post<{ data: User }>('/auth/login', payload)
+  const { data } = await apiClient.post<{ data: User } | TwoFactorRequiredBody>('/auth/login', payload)
+
+  if ('two_factor_required' in data) {
+    return { status: 'two_factor', emailHint: data.email_hint }
+  }
+
+  return { status: 'signed_in', user: data.data }
+}
+
+export async function verifyTwoFactor(code: string): Promise<User> {
+  await ensureCsrfCookie()
+  const { data } = await apiClient.post<{ data: User }>('/auth/two-factor/verify', { code })
   return data.data
+}
+
+export async function resendTwoFactor(): Promise<{ email_hint: string }> {
+  await ensureCsrfCookie()
+  const { data } = await apiClient.post<{ email_hint: string }>('/auth/two-factor/resend')
+  return data
 }
 
 export interface ActivateAccountPayload {

@@ -8,9 +8,11 @@ use App\Http\Requests\Auth\ChangePasswordRequest;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
+use App\Http\Requests\Auth\TwoFactorVerifyRequest;
 use App\Http\Resources\UserResource;
 use App\Mail\PasswordResetMail;
 use App\Models\User;
+use App\Services\Auth\TwoFactorService;
 use App\Services\Notifications\InAppNotificationService;
 use App\Support\Tenancy\Tenant;
 use Illuminate\Foundation\Http\FormRequest;
@@ -24,7 +26,13 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    public function __construct(private InAppNotificationService $notifications) {}
+    /** Session key holding the user id whose email code is still outstanding. */
+    private const PENDING_TWO_FACTOR = 'two_factor.user_id';
+
+    public function __construct(
+        private InAppNotificationService $notifications,
+        private TwoFactorService $twoFactor,
+    ) {}
 
     public function login(LoginRequest $request)
     {
@@ -58,10 +66,84 @@ class AuthController extends Controller
             ]);
         }
 
+        // A device the account hasn't verified yet must prove it has the
+        // mailbox first: the user is signed out again and asked for a code.
+        if ($this->twoFactor->requiresCode($user, $request)) {
+            Auth::logout();
+            $request->session()->regenerate();
+            $request->session()->put(self::PENDING_TWO_FACTOR, $user->id);
+            $this->twoFactor->sendCode($user);
+
+            return response()->json([
+                'two_factor_required' => true,
+                'email_hint' => $this->twoFactor->maskedEmail($user),
+                'message' => 'We sent a 6-digit code to your email. Enter it to finish signing in.',
+            ], 202);
+        }
+
         $request->session()->regenerate();
         $this->notifyIfNewDevice($request, $user);
 
         return new UserResource($user);
+    }
+
+    /** Completes a sign-in that login() paused for an email code. */
+    public function verifyTwoFactor(TwoFactorVerifyRequest $request)
+    {
+        $user = $this->pendingTwoFactorUser($request);
+
+        if (! $this->twoFactor->verify($user, $request->validated()['code'])) {
+            throw ValidationException::withMessages([
+                'code' => 'That code is incorrect or has expired. Check your email or request a new code.',
+            ]);
+        }
+
+        $request->session()->forget(self::PENDING_TWO_FACTOR);
+        Auth::login($user, remember: true);
+        $request->session()->regenerate();
+        $this->notifyIfNewDevice($request, $user);
+
+        $cookie = $this->twoFactor->trust($user, $request);
+
+        return (new UserResource($user))->response()->withCookie($cookie);
+    }
+
+    /** Sends a new code for the sign-in in progress. Older codes stop working. */
+    public function resendTwoFactor(Request $request)
+    {
+        $user = $this->pendingTwoFactorUser($request);
+
+        $this->twoFactor->sendCode($user);
+
+        return response()->json([
+            'message' => 'A new code has been sent to your email.',
+            'email_hint' => $this->twoFactor->maskedEmail($user),
+        ]);
+    }
+
+    /**
+     * The account waiting on an email code. Looked up across tenants because
+     * this public step runs before any school context exists.
+     */
+    private function pendingTwoFactorUser(Request $request): User
+    {
+        $userId = $request->session()->get(self::PENDING_TWO_FACTOR);
+
+        $user = $userId
+            ? Tenant::runAsPlatform(fn () => User::find($userId))
+            : null;
+
+        if (! $user || ! $user->is_active) {
+            $request->session()->forget(self::PENDING_TWO_FACTOR);
+
+            throw ValidationException::withMessages([
+                'code' => 'Your sign-in session has expired. Please sign in again.',
+            ]);
+        }
+
+        Tenant::set($user->school_id);
+
+        return $user;
     }
 
     /**
@@ -137,6 +219,8 @@ class AuthController extends Controller
                 ],
                 function (User $user, string $password) use (&$resetUser) {
                     $user->forceFill(['password' => Hash::make($password)])->save();
+                    $user->tokens()->delete();
+                    $this->twoFactor->revokeTrustedDevices($user);
                     $resetUser = $user;
                 }
             );
@@ -231,6 +315,11 @@ class AuthController extends Controller
             'password' => Hash::make($request->validated()['password']),
             'must_change_password' => false,
         ])->save();
+
+        // A changed password must end every API token issued under the old
+        // one, including any a compromised device may still hold.
+        $user->tokens()->delete();
+        $this->twoFactor->revokeTrustedDevices($user);
 
         return new UserResource($user);
     }

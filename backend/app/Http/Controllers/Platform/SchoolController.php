@@ -51,7 +51,7 @@ class SchoolController extends Controller
             ->when($request->string('status')->isNotEmpty(), fn ($query) => $query->where('status', $request->string('status')))
             ->when($request->string('search')->isNotEmpty(), fn ($query) => $query->where('name', 'like', '%'.$request->string('search').'%'))
             ->latest()
-            ->paginate($request->integer('per_page', 20)));
+            ->paginate($this->perPage($request, 20)));
 
         return SchoolResource::collection($schools);
     }

@@ -68,5 +68,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // Forked workers: thread workers intermittently failed to load this config
+    // ("Cannot read properties of undefined (reading 'config')") on full runs.
+    pool: 'forks',
   },
 })

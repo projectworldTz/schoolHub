@@ -16,6 +16,8 @@ class AdmissionApplicationController extends Controller
 
     public function index(Request $request)
     {
+        abort_unless($request->user()->can('admissions.manage'), 403);
+
         $applications = AdmissionApplication::query()
             ->with(['academicYear', 'applyingForClass.branch'])
             ->when($request->string('status')->isNotEmpty(), fn ($q) => $q->where('status', $request->string('status')))
@@ -24,20 +26,25 @@ class AdmissionApplicationController extends Controller
                 fn ($q) => $q->where('branch_id', $id)
             ))
             ->latest()
-            ->paginate($request->integer('per_page', 20));
+            ->paginate($this->perPage($request, 20));
 
         return AdmissionApplicationResource::collection($applications);
     }
 
     public function store(AdmissionApplicationRequest $request)
     {
-        $application = AdmissionApplication::create($request->validated());
+        $data = $request->validated();
+        $this->admissions->assertNotDuplicate($data);
+
+        $application = AdmissionApplication::create($data);
 
         return new AdmissionApplicationResource($application);
     }
 
-    public function show(AdmissionApplication $admission)
+    public function show(Request $request, AdmissionApplication $admission)
     {
+        abort_unless($request->user()->can('admissions.manage'), 403);
+
         return new AdmissionApplicationResource(
             $admission->load(['academicYear', 'applyingForClass', 'reviewer', 'documents'])
         );
@@ -45,6 +52,11 @@ class AdmissionApplicationController extends Controller
 
     public function update(AdmissionApplicationRequest $request, AdmissionApplication $admission)
     {
+        // Once enrolled, the applicant's data has already been copied into a
+        // Student and Guardian. Editing the application afterwards would leave
+        // the two out of step, so the student record is the source of truth.
+        abort_if($admission->status === 'enrolled', 422, 'An enrolled application can no longer be edited; update the student record instead.');
+
         $admission->update($request->validated());
 
         return new AdmissionApplicationResource($admission);

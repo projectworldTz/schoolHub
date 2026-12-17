@@ -31,6 +31,27 @@ class AdmissionService
     }
 
     /**
+     * Refuses a second live application for the same applicant in the same
+     * academic year. Rejected applications don't count, so a family can
+     * reapply after a rejection.
+     */
+    public function assertNotDuplicate(array $data): void
+    {
+        $duplicate = AdmissionApplication::query()
+            ->where('academic_year_id', $data['academic_year_id'])
+            ->whereRaw('LOWER(applicant_first_name) = ?', [mb_strtolower($data['applicant_first_name'])])
+            ->whereRaw('LOWER(applicant_last_name) = ?', [mb_strtolower($data['applicant_last_name'])])
+            ->where('status', '!=', 'rejected')
+            ->exists();
+
+        if ($duplicate) {
+            throw ValidationException::withMessages([
+                'applicant_last_name' => 'An active application for this applicant already exists in this academic year.',
+            ]);
+        }
+    }
+
+    /**
      * Turns an accepted application into an actual Student + enrollment +
      * guardian link — the one place "applicant" becomes "student".
      */
@@ -48,11 +69,7 @@ class AdmissionService
                 'status' => 'active',
             ]);
 
-            $guardian = Guardian::create([
-                'name' => $application->guardian_name,
-                'phone' => $application->guardian_phone,
-                'email' => $application->guardian_email,
-            ]);
+            $guardian = $this->findOrCreateGuardian($application);
 
             $student->guardians()->attach($guardian->id, [
                 'relationship' => 'guardian',
@@ -73,9 +90,44 @@ class AdmissionService
         });
     }
 
+    /**
+     * Siblings share a parent, so reuse an existing guardian with the same
+     * name and phone rather than creating a duplicate for every child. Fills
+     * in an email on the existing record only if it has none.
+     */
+    protected function findOrCreateGuardian(AdmissionApplication $application): Guardian
+    {
+        $guardian = Guardian::query()
+            ->where('phone', $application->guardian_phone)
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($application->guardian_name)])
+            ->first();
+
+        if (! $guardian) {
+            return Guardian::create([
+                'name' => $application->guardian_name,
+                'phone' => $application->guardian_phone,
+                'email' => $application->guardian_email,
+            ]);
+        }
+
+        if (! $guardian->email && $application->guardian_email) {
+            $guardian->update(['email' => $application->guardian_email]);
+        }
+
+        return $guardian;
+    }
+
+    /**
+     * Admission numbers are random, so retry on the (very unlikely) collision
+     * instead of trusting the random suffix alone.
+     */
     protected function generateAdmissionNumber(): string
     {
-        return 'ADM-'.now()->format('y').'-'.strtoupper(Str::random(6));
+        do {
+            $number = 'ADM-'.now()->format('y').'-'.strtoupper(Str::random(6));
+        } while (Student::query()->where('admission_number', $number)->exists());
+
+        return $number;
     }
 
     protected function assertStatus(AdmissionApplication $application, array $allowed): void
