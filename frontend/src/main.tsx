@@ -60,12 +60,33 @@ const persister = createSyncStoragePersister({
   key: 'schoolhub-query-cache',
 })
 
+// Personal and financial records are never written to localStorage: they stay
+// in memory for the session and are refetched on the next visit. Only
+// non-sensitive reference data (e.g. nav and config) is kept for offline
+// rendering. Keys follow ['school', <resource>, ...] or [<resource>, ...].
+const SENSITIVE_CACHE_RESOURCES = new Set([
+  'students', 'staff', 'users', 'admissions', 'guardians', 'attendance',
+  'exams', 'report-cards', 'invoices', 'payments', 'finance', 'expenses',
+  'budgets', 'payroll-runs', 'staff-salaries', 'analytics', 'command-palette',
+  'conversations', 'notifications',
+])
+
+const isSensitiveQuery = (queryKey: readonly unknown[]) =>
+  queryKey.some((part) => typeof part === 'string' && SENSITIVE_CACHE_RESOURCES.has(part))
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
       <PersistQueryClientProvider
         client={queryClient}
-        persistOptions={{ persister, maxAge: 24 * 60 * 60 * 1000, buster: PERSIST_CACHE_BUSTER }}
+        persistOptions={{
+          persister,
+          maxAge: 24 * 60 * 60 * 1000,
+          buster: PERSIST_CACHE_BUSTER,
+          dehydrateOptions: {
+            shouldDehydrateQuery: (query) => !isSensitiveQuery(query.queryKey),
+          },
+        }}
       >
         <TooltipProvider delayDuration={200}>
           <BrowserRouter>

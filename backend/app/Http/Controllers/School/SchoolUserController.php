@@ -11,6 +11,7 @@ use App\Mail\AccountActivationMail;
 use App\Models\ActivityLog;
 use App\Models\School;
 use App\Models\User;
+use App\Support\Auth\AccountAuthority;
 use App\Support\SchoolRoles;
 use App\Support\Tenancy\Tenant;
 use Illuminate\Http\Request;
@@ -24,8 +25,20 @@ use Spatie\Permission\Models\Role;
 
 class SchoolUserController extends Controller
 {
+    /**
+     * Permissions that decide how much authority an account holds. An actor
+     * may only grant, or change, an account whose authority is covered by
+     * their own — so a Vice Principal (no school-settings.manage) cannot
+     * promote someone to Principal, and cannot edit a Manager or Principal.
+     * The School Owner is handled separately and is always off-limits to
+     * anyone but another School Owner.
+     */
+    private const PROTECTED_PERMISSIONS = ['users.manage', 'school-settings.manage'];
+
     public function index(Request $request)
     {
+        abort_unless($request->user()->can('users.manage'), 403);
+
         $users = User::query()
             ->with('roles')
             ->when($request->string('search')->isNotEmpty(), fn ($q) => $q->where('name', 'like', '%'.$request->string('search').'%'))
@@ -34,7 +47,7 @@ class SchoolUserController extends Controller
                 $q->whereHas('roles', fn ($q) => $q->where('name', $role));
             })
             ->orderBy('name')
-            ->paginate($request->integer('per_page', 100));
+            ->paginate($this->perPage($request, 100));
 
         return UserResource::collection($users);
     }
@@ -42,6 +55,7 @@ class SchoolUserController extends Controller
     public function store(CreateSchoolUserRequest $request)
     {
         $data = $request->validated();
+        AccountAuthority::assertCanGrantRoles($data['roles'], $request->user());
         $school = School::find(Tenant::id());
         $hasRealEmail = ! empty($data['email']);
 
@@ -100,6 +114,8 @@ class SchoolUserController extends Controller
      */
     public function addEmail(AddSchoolUserEmailRequest $request, User $user)
     {
+        AccountAuthority::assertCanManageTarget($user, $request->user());
+
         $school = School::find(Tenant::id());
 
         $user->update([
@@ -114,14 +130,24 @@ class SchoolUserController extends Controller
         return new UserResource($user->load('roles'));
     }
 
-    public function show(User $user)
+    public function show(Request $request, User $user)
     {
+        abort_unless($request->user()->can('users.manage'), 403);
+
         return new UserResource($user->load('roles'));
     }
 
     public function update(UpdateSchoolUserRequest $request, User $user)
     {
         $data = $request->validated();
+        $actor = $request->user();
+
+        AccountAuthority::assertCanManageTarget($user, $actor);
+
+        if (isset($data['roles'])) {
+            abort_if($actor->is($user) && $this->sameRoles($data['roles'], $user), 403, 'You cannot change your own roles.');
+            AccountAuthority::assertCanGrantRoles($data['roles'], $actor);
+        }
 
         // Only the School Owner may deactivate the School Owner account —
         // everyone else (Manager included, even with users.manage) is
@@ -182,10 +208,17 @@ class SchoolUserController extends Controller
             403,
             'Only the School Owner can remove the School Owner account.'
         );
+        AccountAuthority::assertCanManageTarget($user, $request->user());
 
+        $user->tokens()->delete();
         $user->delete();
 
         return response()->noContent();
+    }
+
+    private function sameRoles(array $roleNames, User $user): bool
+    {
+        return collect($roleNames)->sort()->values()->all() === $user->getRoleNames()->sort()->values()->all();
     }
 
     public function availableRoles(Request $request)

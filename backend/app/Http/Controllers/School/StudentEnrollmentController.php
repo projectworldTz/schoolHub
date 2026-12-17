@@ -6,12 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\School\EnrollStudentRequest;
 use App\Http\Resources\School\StudentEnrollmentResource;
 use App\Models\Student;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class StudentEnrollmentController extends Controller
 {
-    public function index(Student $student)
+    public function index(Request $request, Student $student)
     {
+        abort_unless(Student::query()->visibleTo($request->user())->whereKey($student->id)->exists(), 404);
+
         return StudentEnrollmentResource::collection(
             $student->enrollments()
                 ->with(['academicYear', 'schoolClass', 'stream'])

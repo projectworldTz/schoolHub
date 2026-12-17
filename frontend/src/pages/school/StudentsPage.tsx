@@ -41,7 +41,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { MoreHorizontal } from 'lucide-react'
+import { MoreHorizontal, Search, X } from 'lucide-react'
+import { Skeleton } from '@/components/ui/skeleton'
+import { StudentStatusBadge } from '@/components/school/StudentStatusBadge'
+import { studentInitials } from '@/lib/studentInitials'
 import { useCreateStudent, useImportGuardians, useImportStudents, useStudents, useUpdateStudent } from '@/hooks/useStudents'
 import { useQuickAddTrigger } from '@/hooks/useQuickAddTrigger'
 import { useBranches } from '@/hooks/useSchoolSetup'
@@ -679,9 +682,26 @@ function ImportGuardiansDialog() {
   )
 }
 
+function TableSkeletonRows({ columns, rows = 8 }: { columns: number; rows?: number }) {
+  return (
+    <>
+      {Array.from({ length: rows }).map((_, row) => (
+        <TableRow key={row}>
+          {Array.from({ length: columns }).map((_, col) => (
+            <TableCell key={col}>
+              <Skeleton className="h-4 w-full max-w-48" />
+            </TableCell>
+          ))}
+        </TableRow>
+      ))}
+    </>
+  )
+}
+
 const ALL_BRANCHES = '__all'
 const ALL_CLASSES = '__all'
 const STUDENTS_PER_PAGE = 100
+
 // "Class teacher" as opposed to a subject teacher who also happens to be
 // assigned to the class — 'Teacher' alone covers nursery-type schools that
 // don't use a separate 'Class Teacher' role (see StaffPage's TEACHING_ROLES).
@@ -693,6 +713,7 @@ export function StudentsPage() {
   const [classId, setClassId] = useState('')
   const [page, setPage] = useState(1)
   const [editingStudent, setEditingStudent] = useState<Student | null>(null)
+
   const { data: branches } = useBranches.useList()
   const { data: classes } = useClasses.useList()
   const { data, isLoading } = useStudents(search, branchId, page, STUDENTS_PER_PAGE, classId)
@@ -701,6 +722,8 @@ export function StudentsPage() {
   const classTeacherNames = selectedClass?.assigned_teachers
     ?.filter((t) => t.roles.some((r) => CLASS_TEACHER_ROLES.includes(r)))
     .map((t) => t.name)
+
+  const hasFilters = Boolean(search || branchId || classId)
 
   function handleSearchChange(next: string) {
     setSearch(next)
@@ -717,12 +740,19 @@ export function StudentsPage() {
     setPage(1)
   }
 
+  function clearFilters() {
+    setSearch('')
+    setBranchId('')
+    setClassId('')
+    setPage(1)
+  }
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Students</h1>
-          <p className="text-sm text-muted-foreground">Student profiles, guardians, and enrollment.</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Students</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Student profiles, guardians, and enrollment.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ImportStudentsDialog />
@@ -731,127 +761,161 @@ export function StudentsPage() {
         </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>All students</CardTitle>
-          <CardDescription>
-            <div className="mt-2 flex flex-wrap gap-3">
+      <Card className="border-none shadow-sm">
+        <CardHeader className="gap-1 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base">All students</CardTitle>
+            {data && (
+              <span className="text-sm text-muted-foreground">
+                {data.meta.total.toLocaleString()} {data.meta.total === 1 ? 'student' : 'students'}
+              </span>
+            )}
+          </div>
+          <CardDescription>Search, filter by branch or class, and open a profile.</CardDescription>
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-muted/50 p-2">
+            <div className="relative min-w-56 flex-1 sm:max-w-xs">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search by name or admission number…"
                 value={search}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                className="max-w-xs"
+                className="bg-card pl-9"
               />
-              {branches && branches.length > 0 && (
-                <Select
-                  value={branchId || ALL_BRANCHES}
-                  onValueChange={(v) => handleBranchChange(v === ALL_BRANCHES ? '' : v)}
-                >
-                  <SelectTrigger className="w-48">
-                    <SelectValue placeholder="All branches" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL_BRANCHES}>All branches</SelectItem>
-                    {branches.map((b) => (
-                      <SelectItem key={b.id} value={b.id}>
-                        {b.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-              {classes && classes.length > 0 && (
-                <Select
-                  value={classId || ALL_CLASSES}
-                  onValueChange={(v) => handleClassChange(v === ALL_CLASSES ? '' : v)}
-                >
-                  <SelectTrigger className="w-48">
-                    <SelectValue placeholder="All classes" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL_CLASSES}>All classes</SelectItem>
-                    {classes.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
             </div>
-            {selectedClass && (
-              <p className="mt-2 text-sm">
-                Class teacher:{' '}
-                <span className="font-medium text-foreground">
-                  {classTeacherNames && classTeacherNames.length > 0 ? classTeacherNames.join(', ') : 'Not assigned'}
-                </span>
-              </p>
+
+            {branches && branches.length > 0 && (
+              <Select
+                value={branchId || ALL_BRANCHES}
+                onValueChange={(v) => handleBranchChange(v === ALL_BRANCHES ? '' : v)}
+              >
+                <SelectTrigger className="w-48 bg-card">
+                  <SelectValue placeholder="All branches" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_BRANCHES}>All branches</SelectItem>
+                  {branches.map((b) => (
+                    <SelectItem key={b.id} value={b.id}>
+                      {b.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-12">#</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Admission #</TableHead>
-                <TableHead>Class</TableHead>
-                <TableHead>Branch</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="w-12" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading && (
-                <TableRow>
-                  <TableCell colSpan={7} className="text-center text-muted-foreground">
-                    Loading…
-                  </TableCell>
+
+            {classes && classes.length > 0 && (
+              <Select
+                value={classId || ALL_CLASSES}
+                onValueChange={(v) => handleClassChange(v === ALL_CLASSES ? '' : v)}
+              >
+                <SelectTrigger className="w-48 bg-card">
+                  <SelectValue placeholder="All classes" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_CLASSES}>All classes</SelectItem>
+                  {classes.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+
+            {hasFilters && (
+              <Button variant="ghost" size="sm" onClick={clearFilters} className="text-muted-foreground">
+                <X className="size-4" />
+                Clear
+              </Button>
+            )}
+          </div>
+
+          {selectedClass && (
+            <p className="text-sm text-muted-foreground">
+              Class teacher:{' '}
+              <span className="font-medium text-foreground">
+                {classTeacherNames && classTeacherNames.length > 0 ? classTeacherNames.join(', ') : 'Not assigned'}
+              </span>
+            </p>
+          )}
+
+          <div className="overflow-hidden rounded-xl border">
+            <Table>
+              <TableHeader className="bg-muted/40">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-12">#</TableHead>
+                  <TableHead>Student</TableHead>
+                  <TableHead>Admission #</TableHead>
+                  <TableHead>Class</TableHead>
+                  <TableHead>Branch</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="w-12" />
                 </TableRow>
-              )}
-              {!isLoading && data?.data.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={7} className="text-center text-muted-foreground">
-                    No students yet.
-                  </TableCell>
-                </TableRow>
-              )}
-              {data?.data.map((student, index) => (
-                <TableRow key={student.id}>
-                  <TableCell className="text-muted-foreground">
-                    {(data.meta.current_page - 1) * data.meta.per_page + index + 1}
-                  </TableCell>
-                  <TableCell className="font-medium">
-                    <Link to={`/app/students/${student.id}`} className="hover:underline">
-                      {student.full_name}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{student.admission_number}</TableCell>
-                  <TableCell>
-                    {student.current_enrollment?.school_class_name ?? '—'}
-                    {student.current_enrollment?.stream_name ? ` (${student.current_enrollment.stream_name})` : ''}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{student.current_enrollment?.branch_name ?? '—'}</TableCell>
-                  <TableCell>
-                    <Badge variant={student.status === 'active' ? 'default' : 'secondary'}>{student.status}</Badge>
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">
-                          <MoreHorizontal className="size-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => setEditingStudent(student)}>Edit name</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {isLoading && <TableSkeletonRows columns={7} />}
+
+                {!isLoading && data?.data.length === 0 && (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={7} className="py-12 text-center">
+                      <p className="font-medium">{hasFilters ? 'No students match these filters' : 'No students yet'}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {hasFilters ? 'Try a different search or clear the filters.' : 'Add a student or import a CSV to get started.'}
+                      </p>
+                    </TableCell>
+                  </TableRow>
+                )}
+
+                {data?.data.map((student, index) => (
+                  <TableRow key={student.id} className="group">
+                    <TableCell className="text-muted-foreground">
+                      {(data.meta.current_page - 1) * data.meta.per_page + index + 1}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                          {studentInitials(student)}
+                        </span>
+                        <Link
+                          to={`/app/students/${student.id}`}
+                          className="font-medium text-foreground transition-colors hover:text-primary hover:underline"
+                        >
+                          {student.full_name}
+                        </Link>
+                      </div>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">{student.admission_number}</TableCell>
+                    <TableCell>
+                      {student.current_enrollment?.school_class_name ?? '—'}
+                      {student.current_enrollment?.stream_name ? ` (${student.current_enrollment.stream_name})` : ''}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{student.current_enrollment?.branch_name ?? '—'}</TableCell>
+                    <TableCell>
+                      <StudentStatusBadge status={student.status} />
+                    </TableCell>
+                    <TableCell>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" aria-label={`Actions for ${student.full_name}`}>
+                            <MoreHorizontal className="size-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem asChild>
+                            <Link to={`/app/students/${student.id}`}>View profile</Link>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => setEditingStudent(student)}>Edit name</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+
           {data && (
             <TablePagination
               page={data.meta.current_page}
@@ -863,6 +927,7 @@ export function StudentsPage() {
           )}
         </CardContent>
       </Card>
+
       {editingStudent && (
         <EditStudentNameDialog student={editingStudent} onClose={() => setEditingStudent(null)} />
       )}

@@ -24,7 +24,7 @@ class ExamEditRequestController extends Controller
             $query->where('requested_by', $request->user()->id);
         }
 
-        return ExamEditRequestResource::collection($query->paginate($request->integer('per_page', 20)));
+        return ExamEditRequestResource::collection($query->paginate($this->perPage($request, 20)));
     }
 
     public function store(ExamEditRequestRequest $request)

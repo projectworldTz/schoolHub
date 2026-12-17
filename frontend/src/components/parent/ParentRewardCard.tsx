@@ -30,10 +30,10 @@ const TIER_STYLES: Record<
     badge: 'bg-orange-600 text-white',
   },
   welcome: {
-    card: 'bg-gradient-to-br from-sky-100 via-blue-50 to-indigo-50 dark:from-sky-400/15 dark:via-blue-400/10 dark:to-indigo-400/10',
+    card: 'bg-gradient-to-br from-sky-100 via-blue-50 to-blue-100 dark:from-sky-400/15 dark:via-blue-400/10 dark:to-blue-400/10',
     glow: 'oklch(0.75 0.11 240 / 60%)',
     ring: 'ring-sky-300/60 dark:ring-sky-400/25',
-    bar: 'bg-gradient-to-r from-sky-400 to-indigo-400',
+    bar: 'bg-gradient-to-r from-sky-400 to-blue-500',
     badge: 'bg-sky-500 text-white',
   },
 }

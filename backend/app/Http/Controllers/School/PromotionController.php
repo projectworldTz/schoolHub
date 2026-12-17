@@ -54,7 +54,7 @@ class PromotionController extends Controller
             ->with(['student', 'fromSchoolClass', 'toSchoolClass', 'fromAcademicYear', 'toAcademicYear', 'promotedBy'])
             ->when($request->input('student_id'), fn ($q, $id) => $q->where('student_id', $id))
             ->orderByDesc('promoted_at')
-            ->paginate($request->integer('per_page', 20));
+            ->paginate($this->perPage($request, 20));
 
         return StudentPromotionResource::collection($promotions);
     }

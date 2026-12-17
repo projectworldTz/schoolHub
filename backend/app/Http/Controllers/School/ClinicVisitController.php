@@ -16,7 +16,7 @@ class ClinicVisitController extends Controller
             ->with(['student', 'recordedBy'])
             ->when($request->input('student_id'), fn ($q, $id) => $q->where('student_id', $id))
             ->orderByDesc('visit_date')
-            ->paginate($request->integer('per_page', 20));
+            ->paginate($this->perPage($request, 20));
 
         return ClinicVisitResource::collection($visits);
     }

@@ -21,7 +21,7 @@ class LeaveRequestController extends Controller
             $query->where('user_id', $request->user()->id);
         }
 
-        return LeaveRequestResource::collection($query->paginate($request->integer('per_page', 20)));
+        return LeaveRequestResource::collection($query->paginate($this->perPage($request, 20)));
     }
 
     public function store(LeaveRequestRequest $request)

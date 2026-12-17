@@ -7,7 +7,9 @@ use App\Http\Requests\School\StaffProfileRequest;
 use App\Http\Requests\School\SyncTeacherClassesRequest;
 use App\Http\Requests\School\SyncTeacherSubjectsRequest;
 use App\Http\Resources\School\StaffProfileResource;
+use App\Support\Auth\AccountAuthority;
 use App\Models\StaffProfile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
 class StaffProfileController extends Controller
@@ -38,7 +40,7 @@ class StaffProfileController extends Controller
             })
             ->when($request->input('branch_id'), fn ($q, $id) => $q->where('staff_profiles.branch_id', $id))
             ->orderByRaw('COALESCE(users.name, staff_profiles.name)')
-            ->paginate($request->integer('per_page', 100));
+            ->paginate($this->perPage($request, 100));
 
         return StaffProfileResource::collection($staff);
     }
@@ -83,7 +85,19 @@ class StaffProfileController extends Controller
     {
         abort_unless($request->user()->can('staff.manage'), 403);
 
-        $staff->delete();
+        // Removing a staff profile must also cut off the login it belongs to.
+        // Otherwise a dismissed teacher keeps their account, roles and class
+        // assignments. The user row is deactivated, not deleted, so history
+        // and audit records that point at it stay intact.
+        DB::transaction(function () use ($staff, $request) {
+            if ($staff->user) {
+                AccountAuthority::assertCanManageTarget($staff->user, $request->user());
+                $staff->user->update(['is_active' => false]);
+                $staff->user->tokens()->delete();
+            }
+
+            $staff->delete();
+        });
 
         return response()->noContent();
     }

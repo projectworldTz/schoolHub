@@ -18,7 +18,7 @@ class ActivityLogController extends Controller
             ->when($request->input('subject_type'), fn ($q, $type) => $q->where('subject_type', 'like', "%{$type}"))
             ->when($request->input('action'), fn ($q, $action) => $q->where('action', $action))
             ->orderByDesc('created_at')
-            ->paginate($request->integer('per_page', 25));
+            ->paginate($this->perPage($request, 25));
 
         return ActivityLogResource::collection($logs);
     }

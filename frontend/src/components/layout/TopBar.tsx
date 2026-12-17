@@ -110,7 +110,7 @@ export function TopBar({ onOpenSearch }: { onOpenSearch: () => void }) {
     <header className="bg-sidebar text-sidebar-foreground">
       <div className="flex min-h-16 flex-wrap items-center gap-1.5 px-3 py-2 sm:gap-3 sm:px-6">
         <MobileNav />
-        <Logo className="mr-1 shrink-0 [&>span:last-child]:hidden sm:[&>span:last-child]:inline" onDark />
+        <Logo className="mr-1 shrink-0 xl:hidden [&>span:last-child]:hidden sm:[&>span:last-child]:inline" onDark />
 
         <DropdownMenu open={schoolMenuOpen} onOpenChange={setSchoolMenuOpen}>
           <DropdownMenuTrigger asChild>
@@ -198,7 +198,7 @@ export function TopBar({ onOpenSearch }: { onOpenSearch: () => void }) {
             <Button
               variant="ghost"
               size="icon"
-              className="hidden rounded-full sm:inline-flex bg-violet-500/15 text-violet-300 hover:bg-violet-500/25 hover:text-violet-200"
+              className="hidden rounded-full sm:inline-flex bg-blue-500/15 text-blue-300 hover:bg-blue-500/25 hover:text-blue-200"
               onClick={() => navigate(AI_ASSISTANT_LINK.to)}
             >
               <Sparkles className="size-4" />

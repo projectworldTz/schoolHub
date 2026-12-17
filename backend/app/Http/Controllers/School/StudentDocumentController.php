@@ -12,8 +12,10 @@ class StudentDocumentController extends Controller
 {
     public function __construct(protected DocumentService $documents) {}
 
-    public function index(Student $student)
+    public function index(Request $request, Student $student)
     {
+        abort_unless(Student::query()->visibleTo($request->user())->whereKey($student->id)->exists(), 404);
+
         return DocumentResource::collection($student->documents()->with('uploader')->latest()->get());
     }
 

@@ -36,7 +36,7 @@ class AttendanceController extends Controller
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date'],
             'search' => ['nullable', 'string'],
-            'per_page' => ['nullable', 'integer'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         $records = AttendanceRecord::query()
@@ -55,7 +55,7 @@ class AttendanceController extends Controller
                 });
             })
             ->orderByDesc('date')
-            ->paginate($request->integer('per_page', 100));
+            ->paginate($this->perPage($request, 100));
 
         return AttendanceRecordResource::collection($records);
     }
@@ -150,6 +150,8 @@ class AttendanceController extends Controller
             $request->user()->can('attendance.manage') || $request->user()->can('students.manage'),
             403
         );
+
+        abort_unless(Student::query()->visibleTo($request->user())->whereKey($student->id)->exists(), 404);
 
         $records = AttendanceRecord::where('student_id', $student->id)
             ->orderByDesc('date')

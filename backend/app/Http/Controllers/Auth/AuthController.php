@@ -137,6 +137,7 @@ class AuthController extends Controller
                 ],
                 function (User $user, string $password) use (&$resetUser) {
                     $user->forceFill(['password' => Hash::make($password)])->save();
+                    $user->tokens()->delete();
                     $resetUser = $user;
                 }
             );
@@ -231,6 +232,10 @@ class AuthController extends Controller
             'password' => Hash::make($request->validated()['password']),
             'must_change_password' => false,
         ])->save();
+
+        // A changed password must end every API token issued under the old
+        // one, including any a compromised device may still hold.
+        $user->tokens()->delete();
 
         return new UserResource($user);
     }

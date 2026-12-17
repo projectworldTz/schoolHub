@@ -18,7 +18,7 @@ class BookController extends Controller
         $books = Book::query()
             ->when($request->input('search'), fn ($q, $search) => $q->where('title', 'like', "%{$search}%"))
             ->orderBy('title')
-            ->paginate($request->integer('per_page', 20));
+            ->paginate($this->perPage($request, 20));
 
         return BookResource::collection($books);
     }

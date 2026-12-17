@@ -62,7 +62,7 @@ class ConversationController extends Controller
         $messages = $conversation->messages()
             ->with('sender')
             ->orderBy('created_at')
-            ->paginate($request->integer('per_page', 50));
+            ->paginate($this->perPage($request, 50));
 
         $conversation->messages()
             ->where('sender_id', '!=', $authId)

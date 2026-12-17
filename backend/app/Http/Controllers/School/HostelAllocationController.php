@@ -21,7 +21,7 @@ class HostelAllocationController extends Controller
             ->when($request->input('student_id'), fn ($q, $id) => $q->where('student_id', $id))
             ->when($request->input('hostel_room_id'), fn ($q, $id) => $q->where('hostel_room_id', $id))
             ->orderByDesc('allocated_at')
-            ->paginate($request->integer('per_page', 20));
+            ->paginate($this->perPage($request, 20));
 
         return HostelAllocationResource::collection($allocations);
     }

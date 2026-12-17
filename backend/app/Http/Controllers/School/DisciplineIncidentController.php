@@ -19,7 +19,7 @@ class DisciplineIncidentController extends Controller
             ->when($request->input('student_id'), fn ($q, $id) => $q->where('student_id', $id))
             ->when($request->input('status'), fn ($q, $status) => $q->where('status', $status))
             ->orderByDesc('incident_date')
-            ->paginate($request->integer('per_page', 20));
+            ->paginate($this->perPage($request, 20));
 
         return DisciplineIncidentResource::collection($incidents);
     }

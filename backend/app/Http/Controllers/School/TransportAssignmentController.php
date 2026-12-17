@@ -21,7 +21,7 @@ class TransportAssignmentController extends Controller
             ->when($request->input('student_id'), fn ($q, $id) => $q->where('student_id', $id))
             ->when($request->input('transport_route_id'), fn ($q, $id) => $q->where('transport_route_id', $id))
             ->orderByDesc('created_at')
-            ->paginate($request->integer('per_page', 20));
+            ->paginate($this->perPage($request, 20));
 
         return TransportAssignmentResource::collection($assignments);
     }

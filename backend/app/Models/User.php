@@ -167,6 +167,37 @@ class User extends Authenticatable
         return $this->can('classes.manage') || $this->assignedClassIds()->contains($schoolClassId);
     }
 
+    /**
+     * Office roles that legitimately need to see the whole student body
+     * (admissions, fees, clinic, boarding, transport, etc.). Anyone without
+     * one of these — notably classroom teachers, who hold attendance and
+     * discipline permissions but not these — only sees students in their
+     * own assigned classes. See Student::scopeVisibleTo().
+     */
+    public const SCHOOL_WIDE_STUDENT_PERMISSIONS = [
+        'students.manage',
+        'classes.manage',
+        'admissions.manage',
+        'finance.manage',
+        'clinic.manage',
+        'graduation.manage',
+        'hostel.manage',
+        'transport.manage',
+        'library.manage',
+        'analytics.view',
+    ];
+
+    public function hasSchoolWideStudentAccess(): bool
+    {
+        foreach (self::SCHOOL_WIDE_STUDENT_PERMISSIONS as $permission) {
+            if ($this->can($permission)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function contracts(): HasMany
     {
         return $this->hasMany(StaffContract::class);
